@@ -14,14 +14,14 @@
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">Đang chạy chế độ DEMO: dữ liệu chỉ lưu trên trình duyệt này.</div>
 <header class="hero"><div class="wrap">
   <div class="brandbar"><img class="logo" src="img/logo-fpts-trang.png" alt="FPT Securities" width="300" height="203"></div>
-  <h1 id="contestName" class="title">Đang tải…</h1>
+  <h1 id="contestName">Đang tải…</h1>
   <p id="intro"></p>
 </div></header>
 
@@ -93,12 +93,6 @@ let DATA = null, current = null, activeCat = null, timer = null;
 const voted = new Set(JSON.parse(localStorage.getItem('fete_voted') || '[]'));
 if (FeteAPI.demo) $('demoBar').classList.remove('hidden');
 
-// Tiêu đề kiểu banner: phần trước " - " là dòng lớn, phần sau nằm trên dải màu
-function setTitle(name) {
-  const h = $('contestName'), i = name.indexOf(' - ');
-  if (i < 0) { h.textContent = name; return; }
-  h.innerHTML = `<span class="t1">${FeteUtil.esc(name.slice(0, i))}</span><span class="t2">${FeteUtil.esc(name.slice(i + 3))}</span>`;
-}
 const catById = id => DATA.categories.find(c => c.id === id) || DATA.categories[0];
 
 async function load() {
@@ -112,7 +106,7 @@ async function load() {
   }
   const s = DATA.settings;
   document.title = s.contestName;
-  setTitle(s.contestName);
+  $('contestName').textContent = s.contestName;
   $('intro').textContent = s.intro;
   // Thêm tùy chọn sắp xếp theo số phiếu khi có kết quả công khai
   if (DATA.categories.some(c => c.state.resultsPublic) && !$('sortBy').querySelector('[value=votes]'))
