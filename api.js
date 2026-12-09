@@ -18,7 +18,7 @@
   function seed() {
     const day = 864e5, now = Date.now();
     return {
-      settings: { ...FETE_DEFAULT_SETTINGS, contestName: 'Cuộc thi FETE HCM (bản demo)', intro: 'Dữ liệu mẫu để xem thử. Kết nối Google Sheet để chạy thật.', maxVotesPerEmail: '2', publishResults: 'afterClose' },
+      settings: { ...FETE_DEFAULT_SETTINGS, contestName: 'DẤU ẤN 20 - DESIGN OUR JOURNEY (bản demo)', intro: 'Dữ liệu mẫu để xem thử. Kết nối Google Sheet để chạy thật.', maxVotesPerEmail: '2', publishResults: 'afterClose' },
       categories: [
         { id: 'c1', name: 'Ảnh đẹp', description: 'Ảnh chụp về đồng nghiệp và văn phòng', startAt: '', endAt: new Date(now + 3 * day).toISOString(), order: 1 },
         { id: 'c2', name: 'Video sáng tạo', description: 'Video ngắn dưới 3 phút', startAt: new Date(now - 5 * day).toISOString(), endAt: new Date(now - day).toISOString(), order: 2 }
