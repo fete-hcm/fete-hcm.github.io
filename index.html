@@ -23,7 +23,7 @@
 
 <main class="wrap">
   <div class="toolbar">
-    <input id="search" type="search" placeholder="Tìm tên bài, tác giả, phòng ban…">
+    <input id="search" type="search" placeholder="Tìm tên bài, mô tả…">
     <select id="sortBy"><option value="order">Thứ tự mặc định</option><option value="name">Tên A→Z</option></select>
   </div>
   <div id="sections"></div>
@@ -143,7 +143,7 @@ function render() {
   let total = 0;
   $('sections').innerHTML = cats.map(c => {
     let list = DATA.entries.filter(e => e.categoryId === c.id &&
-      (!q || [e.title, e.author, e.department, e.description].join(' ').toLowerCase().includes(q)));
+      (!q || [e.title, e.description].join(' ').toLowerCase().includes(q)));
     // xếp hạng (chỉ khi kết quả công khai)
     if (c.state.resultsPublic) {
       const sorted = [...list].sort((a, b) => b.votes - a.votes); let r = 0, prev = null;
@@ -174,9 +174,7 @@ function card(e, c) {
       ${e.rank ? `<span class="rank">${medal(e.rank)}</span>` : ''}
     </div>
     <div class="body">
-      <h3>${esc(e.title)}</h3>
-      <div class="meta">${esc(e.author)}${e.department ? ' · ' + esc(e.department) : ''}</div>
-      <div class="desc">${esc(e.description)}</div>
+      <h3 data-detail="${esc(e.id)}" role="button" tabindex="0">${esc(e.title)}</h3>
       <div class="actions">
         ${c.state.open || voted.has(e.id) ? `<button class="btn small" data-vote="${esc(e.id)}" ${can ? '' : 'disabled'}>${voted.has(e.id) ? '✓ Đã bình chọn' : 'Bình chọn'}</button>` : ''}
         <button class="btn ghost small" data-detail="${esc(e.id)}">Chi tiết</button>
@@ -206,13 +204,13 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModals();
-  if (e.key === 'Enter' && e.target.matches('.media[data-detail]')) e.target.click();
+  if (e.key === 'Enter' && e.target.matches('[data-detail]')) e.target.click();
 });
 
 function openDetail() {
   const e = current, c = catById(e.categoryId), emb = embedUrl(e.videoUrl), img = imageUrl(e.imageUrl);
   $('detailBody').innerHTML = `<h2>${esc(e.title)}</h2>
-    <div class="meta">${esc(e.author)}${e.department ? ' · ' + esc(e.department) : ''} · ${esc(c.name)}${e.votes !== undefined ? ` · <b>${e.votes} phiếu</b>` : ''}</div>
+    <div class="meta">${esc(c.name)}${e.votes !== undefined ? ` · <b>${e.votes} phiếu</b>` : ''}</div>
     ${emb ? `<div class="video"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></div>` :
       e.videoUrl ? `<p><a href="${esc(e.videoUrl)}" target="_blank" rel="noopener">Mở video ↗</a></p>` : ''}
     ${img ? `<img class="detail-img" src="${esc(img)}" alt="">` : ''}

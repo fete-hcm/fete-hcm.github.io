@@ -102,7 +102,7 @@
       <div><label>Phòng ban</label><input type="text" name="department" list="deptList"><datalist id="deptList"></datalist></div>
     </div>
     <label>Hạng mục</label><select name="categoryId" id="entryCat"></select>
-    <label>Mô tả</label><textarea name="description"></textarea>
+    <label>Mô tả (tối đa 300 ký tự) <span class="meta" id="descCount"></span></label><textarea name="description" maxlength="300"></textarea>
     <label>Ảnh (dán link, hoặc tải ảnh từ máy lên)</label>
     <input type="text" name="imageUrl" placeholder="https://… hoặc link Google Drive">
     <input type="file" id="imgFile" accept="image/*" style="margin-top:6px">
@@ -288,6 +288,8 @@ $('settingsForm').onsubmit = async ev => {
 const closeModals = () => document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
 
 // ----- Bài dự thi -----
+function descCount() { $('descCount').textContent = '(' + $('entryForm').elements.description.value.length + '/300)'; }
+document.addEventListener('input', ev => { if (ev.target.name === 'description' && ev.target.closest('#entryForm')) descCount(); });
 function openEntry(e) {
   const f = $('entryForm'); f.reset();
   $('entryModalTitle').textContent = e ? 'Sửa bài dự thi' : 'Thêm bài dự thi';
@@ -296,7 +298,7 @@ function openEntry(e) {
   ['id', 'title', 'author', 'department', 'description', 'imageUrl', 'videoUrl', 'order'].forEach(k => f.elements[k].value = v[k] ?? '');
   f.elements.categoryId.value = v.categoryId || '';
   f.elements.visible.value = String(v.visible !== false);
-  $('imgFile').value = ''; preview(); $('entryMsg').textContent = '';
+  $('imgFile').value = ''; preview(); descCount(); $('entryMsg').textContent = '';
   $('entryModal').classList.add('show');
 }
 function preview() {
