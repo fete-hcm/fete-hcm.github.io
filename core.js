@@ -13,18 +13,19 @@ var FETE_DEFAULT_SETTINGS = {
   allowedEmailDomain: 'fpts.com.vn',
   publishResults: 'never'        // never | afterClose | always
 };
-var FETE_DESC_MAX = 300;
+var FETE_DESC_MAX = 350; // giới hạn mô tả tính theo SỐ TỪ
+function feteCountWords(t) { t = String(t === null || t === undefined ? '' : t).trim(); return t ? t.split(/\s+/).length : 0; }
 var FETE_TABLES = {
   entries: ['id', 'title', 'author', 'department', 'categoryId', 'description', 'imageUrl', 'videoUrl', 'order', 'visible', 'createdAt'],
   votes: ['id', 'time', 'entryId', 'entryTitle', 'categoryId', 'name', 'email', 'userAgent'],
   categories: ['id', 'name', 'description', 'startAt', 'endAt', 'order']
 };
-
+ 
 function FeteCore(store) {
   function str(v) { return v === null || v === undefined ? '' : String(v); }
   function normEmail(e) { return str(e).trim().toLowerCase(); }
   function iso(v) { if (!v) return ''; var d = v instanceof Date ? v : new Date(v); return isNaN(d) ? '' : d.toISOString(); }
-
+ 
   function settings() {
     var s = store.getSettings() || {};
     var out = {};
@@ -82,7 +83,7 @@ function FeteCore(store) {
   function requireAdmin(body) {
     if (!body.password || !store.checkPassword(str(body.password))) throw new Error('Sai mật khẩu admin');
   }
-
+ 
   /* ---------------- Public ---------------- */
   function getPublic() {
     var s = settings(), now = new Date();
@@ -105,7 +106,7 @@ function FeteCore(store) {
       categories: cats, entries: entries
     };
   }
-
+ 
   function vote(body) {
     var s = settings(), now = new Date();
     var name = str(body.name).trim().replace(/\s+/g, ' ');
@@ -115,7 +116,7 @@ function FeteCore(store) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return { ok: false, error: 'Email không hợp lệ.' };
     var dom = str(s.allowedEmailDomain).trim().toLowerCase().replace(/^@/, '');
     if (dom && email.split('@')[1] !== dom) return { ok: false, error: 'Chỉ chấp nhận email @' + dom };
-
+ 
     var entries = store.read('entries').map(entryOut);
     var cats = allCategories(entries);
     var entry = entries.filter(function (e) { return e.id === entryId && e.visible; })[0];
@@ -123,7 +124,7 @@ function FeteCore(store) {
     var cat = catOf(entry, cats);
     var st = catState(cat, s, now);
     if (!st.open) return { ok: false, error: st.reason };
-
+ 
     return store.withLock(function () {
       var catEntryIds = {};
       entries.forEach(function (e) { if (e.categoryId === entry.categoryId) catEntryIds[e.id] = true; });
@@ -143,7 +144,7 @@ function FeteCore(store) {
       return { ok: true, remaining: max - inCat.length - 1 };
     });
   }
-
+ 
   /* ---------------- Admin ---------------- */
   function adminData() {
     var s = settings(), now = new Date();
@@ -157,7 +158,7 @@ function FeteCore(store) {
   }
   function saveEntry(e) {
     if (!e || !str(e.title).trim()) throw new Error('Thiếu tên bài dự thi');
-    if (str(e.description).length > FETE_DESC_MAX) throw new Error('Mô tả tối đa ' + FETE_DESC_MAX + ' ký tự');
+    if (feteCountWords(e.description) > FETE_DESC_MAX) throw new Error('Mô tả tối đa ' + FETE_DESC_MAX + ' từ');
     var rows = store.read('entries');
     var id = str(e.id) || store.uuid();
     var existing = rows.filter(function (r) { return str(r.id) === id; })[0];
@@ -196,7 +197,7 @@ function FeteCore(store) {
     store.setSettings(cur);
     return { ok: true };
   }
-
+ 
   function handleGet(params) {
     var action = (params && params.action) || 'public';
     if (action === 'public') return getPublic();
@@ -219,5 +220,6 @@ function FeteCore(store) {
   }
   return { handleGet: handleGet, handlePost: handlePost };
 }
-
-if (typeof window !== 'undefined') { window.FeteCore = FeteCore; window.FETE_TABLES = FETE_TABLES; window.FETE_DEFAULT_SETTINGS = FETE_DEFAULT_SETTINGS; }
+ 
+if (typeof window !== 'undefined') { window.FeteCore = FeteCore; window.FETE_TABLES = FETE_TABLES; window.FETE_DEFAULT_SETTINGS = FETE_DEFAULT_SETTINGS; window.FETE_DESC_MAX = FETE_DESC_MAX; window.feteCountWords = feteCountWords; }
+ 
