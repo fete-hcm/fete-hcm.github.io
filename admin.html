@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản trị · FETE HCM</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="demoBar" class="demo-bar hidden">Chế độ DEMO: mật khẩu admin là <b>admin</b>. <a href="#" id="resetDemo">Xóa dữ liệu demo</a></div>
+<header class="hero" style="padding:24px 0"><div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <div><h1 style="font-size:24px;margin:0">Quản trị cuộc thi</h1><a href="index.html" style="color:#fff">← Về trang bình chọn</a></div>
+  <button class="btn ghost hidden" id="logoutBtn" style="color:#fff;border-color:rgba(255,255,255,.5)">Đăng xuất</button>
+</div></header>
+
+<main class="wrap">
+  <section id="loginBox" style="max-width:380px;margin:40px auto">
+    <form id="loginForm" class="dialog" style="border:1px solid var(--line)">
+      <h2>Đăng nhập admin</h2>
+      <label for="pw">Mật khẩu</label>
+      <input id="pw" type="password" required autocomplete="current-password">
+      <div class="msg err" id="loginMsg"></div>
+      <button class="btn" style="width:100%;margin-top:16px">Đăng nhập</button>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="tabs">
+      <button data-tab="results" class="active">Kết quả</button>
+      <button data-tab="votes">Lượt bình chọn</button>
+      <button data-tab="entries">Bài dự thi</button>
+      <button data-tab="cats">Hạng mục</button>
+      <button data-tab="settings">Cài đặt</button>
+    </div>
+    <div class="toolbar" style="margin-top:0">
+      <select id="catFilter"><option value="*">Tất cả hạng mục</option></select>
+      <button class="btn ghost small" id="reloadBtn">↻ Tải lại</button>
+      <button class="btn small" id="exportXlsx">⬇ Xuất Excel</button>
+    </div>
+
+    <div data-panel="results">
+      <div class="stats" id="stats"></div>
+      <div id="resultsBox"></div>
+    </div>
+
+    <div data-panel="votes" class="hidden">
+      <div class="toolbar" style="margin-top:0"><input id="voteSearch" type="search" placeholder="Lọc theo tên, email, bài…"></div>
+      <div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>Email</th><th>Bài bình chọn</th><th>Hạng mục</th><th></th></tr></thead><tbody id="votesBody"></tbody></table></div>
+      <p class="meta" id="dupNote"></p>
+    </div>
+
+    <div data-panel="entries" class="hidden">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn" id="addEntry">+ Thêm bài dự thi</button></div>
+      <div class="table-wrap"><table><thead><tr><th>TT</th><th>Ảnh</th><th>Bài dự thi</th><th>Tác giả / Phòng ban</th><th>Hạng mục</th><th>Hiển thị</th><th></th></tr></thead><tbody id="entriesBody"></tbody></table></div>
+    </div>
+
+    <div data-panel="cats" class="hidden">
+      <p class="meta">Mỗi hạng mục có thể có giờ mở/đóng riêng. Để trống thì dùng giờ chung trong Cài đặt. Mỗi email được chọn tối đa số bài theo Cài đặt <b>trong mỗi hạng mục</b>.</p>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn" id="addCat">+ Thêm hạng mục</button></div>
+      <div class="table-wrap"><table><thead><tr><th>TT</th><th>Hạng mục</th><th>Mở</th><th>Đóng</th><th>Trạng thái</th><th>Số bài</th><th></th></tr></thead><tbody id="catsBody"></tbody></table></div>
+    </div>
+
+    <div data-panel="settings" class="hidden">
+      <form id="settingsForm" class="dialog" style="max-width:none;border:1px solid var(--line)">
+        <label>Tên cuộc thi</label><input type="text" name="contestName">
+        <label>Lời giới thiệu</label><textarea name="intro"></textarea>
+        <div class="row">
+          <div><label>Công tắc bình chọn (tổng)</label><select name="votingOpen"><option value="true">Mở (theo giờ của từng hạng mục)</option><option value="false">Đóng tất cả</option></select></div>
+          <div><label>Số bài tối đa mỗi email được chọn / hạng mục</label><input type="number" min="1" name="maxVotesPerEmail"></div>
+        </div>
+        <div class="row">
+          <div><label>Giờ mở chung (để trống = mở ngay)</label><input type="datetime-local" name="startAt"></div>
+          <div><label>Giờ đóng chung (để trống = không giới hạn)</label><input type="datetime-local" name="endAt"></div>
+        </div>
+        <div class="row">
+          <div><label>Chỉ nhận email đuôi</label><input type="text" name="allowedEmailDomain" placeholder="fpts.com.vn"></div>
+          <div><label>Công bố kết quả cho mọi người</label><select name="publishResults">
+            <option value="never">Không, chỉ admin xem</option>
+            <option value="afterClose">Tự động khi hạng mục đóng cổng</option>
+            <option value="always">Luôn hiện (kể cả khi đang bình chọn)</option>
+          </select></div>
+        </div>
+        <p class="meta">Khi công bố, mọi người chỉ thấy số phiếu và thứ hạng, không thấy họ tên hay email người bình chọn.</p>
+        <div class="msg" id="settingsMsg"></div>
+        <button class="btn" style="margin-top:16px">Lưu cài đặt</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- Sửa bài -->
+<div class="modal" id="entryModal"><div class="dialog">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <h2 id="entryModalTitle">Bài dự thi</h2>
+  <form id="entryForm">
+    <input type="hidden" name="id">
+    <label>Tên bài dự thi *</label><input type="text" name="title" required>
+    <div class="row">
+      <div><label>Tác giả / nhóm</label><input type="text" name="author"></div>
+      <div><label>Phòng ban</label><input type="text" name="department" list="deptList"><datalist id="deptList"></datalist></div>
+    </div>
+    <label>Hạng mục</label><select name="categoryId" id="entryCat"></select>
+    <label>Mô tả</label><textarea name="description"></textarea>
+    <label>Ảnh (dán link, hoặc tải ảnh từ máy lên)</label>
+    <input type="text" name="imageUrl" placeholder="https://… hoặc link Google Drive">
+    <input type="file" id="imgFile" accept="image/*" style="margin-top:6px">
+    <img id="imgPreview" class="detail-img hidden" alt="">
+    <label>Video (link YouTube hoặc Google Drive, không bắt buộc)</label><input type="text" name="videoUrl">
+    <div class="row">
+      <div><label>Thứ tự hiển thị</label><input type="number" name="order"></div>
+      <div><label>Hiển thị</label><select name="visible"><option value="true">Hiện</option><option value="false">Ẩn</option></select></div>
+    </div>
+    <div class="msg" id="entryMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" data-close>Hủy</button>
+      <button class="btn" id="entrySave">Lưu</button>
+    </div>
+  </form>
+</div></div>
+
+<!-- Sửa hạng mục -->
+<div class="modal" id="catModal"><div class="dialog">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <h2 id="catModalTitle">Hạng mục</h2>
+  <form id="catForm">
+    <input type="hidden" name="id">
+    <label>Tên hạng mục *</label><input type="text" name="name" required>
+    <label>Mô tả</label><textarea name="description" style="min-height:60px"></textarea>
+    <div class="row">
+      <div><label>Mở bình chọn lúc</label><input type="datetime-local" name="startAt"></div>
+      <div><label>Đóng bình chọn lúc</label><input type="datetime-local" name="endAt"></div>
+    </div>
+    <label>Thứ tự</label><input type="number" name="order">
+    <div class="msg" id="catMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" data-close>Hủy</button>
+      <button class="btn">Lưu</button>
+    </div>
+  </form>
+</div></div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="api.js"></script>
+<script>
+const { esc, imageUrl, fmt, downloadXlsx } = FeteUtil;
+const $ = id => document.getElementById(id);
+let PW = sessionStorage.getItem('fete_pw') || '';
+let D = null;
+if (FeteAPI.demo) $('demoBar').classList.remove('hidden');
+$('resetDemo').onclick = e => { e.preventDefault(); if (confirm('Xóa toàn bộ dữ liệu demo?')) { FeteAPI.resetDemo(); location.reload(); } };
+
+async function call(body) {
+  const r = await FeteAPI.post({ ...body, password: PW });
+  if (!r.ok) throw new Error(r.error || 'Lỗi');
+  return r;
+}
+
+$('loginForm').onsubmit = async ev => {
+  ev.preventDefault(); $('loginMsg').textContent = 'Đang kiểm tra…';
+  PW = $('pw').value;
+  try { await call({ action: 'adminLogin' }); sessionStorage.setItem('fete_pw', PW); start(); }
+  catch (e) { $('loginMsg').textContent = e.message; }
+};
+$('logoutBtn').onclick = () => { sessionStorage.removeItem('fete_pw'); location.reload(); };
+
+async function start() {
+  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logoutBtn').classList.remove('hidden');
+  await reload();
+}
+async function reload() {
+  try { D = await call({ action: 'adminData' }); }
+  catch (e) {
+    if (/mật khẩu/.test(e.message)) { sessionStorage.removeItem('fete_pw'); location.reload(); }
+    else alert('Không tải được dữ liệu: ' + e.message);
+    return;
+  }
+  renderAll();
+}
+$('reloadBtn').onclick = reload;
+
+document.querySelectorAll('.tabs [data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs [data-tab]').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.tab));
+});
+
+const entryById = id => D.entries.find(e => e.id === id);
+const catName = id => (D.categories.find(c => c.id === id) || { name: '—' }).name;
+const catOfVote = v => { const e = entryById(v.entryId); return e ? e.categoryId : v.categoryId; };
+const selCat = () => $('catFilter').value;
+const inSel = catId => selCat() === '*' || selCat() === catId;
+function phaseText(st) {
+  return st.open ? '<span class="badge voted">Đang mở</span>' : st.phase === 'upcoming' ? '<span class="badge">Chưa mở</span>' :
+    st.phase === 'ended' ? '<span class="badge">Đã đóng</span>' : '<span class="badge">Tắt</span>';
+}
+
+function renderAll() {
+  const cur = selCat();
+  $('catFilter').innerHTML = '<option value="*">Tất cả hạng mục</option>' + D.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('catFilter').value = D.categories.some(c => c.id === cur) ? cur : '*';
+  renderResults(); renderVotes(); renderEntries(); renderCats(); renderSettings();
+}
+$('catFilter').onchange = () => { renderResults(); renderVotes(); renderEntries(); };
+
+function ranking(catId) {
+  const list = D.entries.filter(e => e.categoryId === catId).map(e => ({ ...e, n: D.counts[e.id] || 0 })).sort((a, b) => b.n - a.n);
+  let r = 0, prev = null; list.forEach((e, i) => { if (e.n !== prev) { r = i + 1; prev = e.n; } e.rank = r; });
+  return list;
+}
+function renderResults() {
+  const votes = D.votes.filter(v => inSel(catOfVote(v)));
+  const voters = new Set(votes.map(v => v.email.toLowerCase())).size;
+  const today = new Date().toDateString();
+  $('stats').innerHTML = [
+    ['Tổng lượt bình chọn', votes.length], ['Số người bình chọn', voters],
+    ['Lượt hôm nay', votes.filter(v => new Date(v.time).toDateString() === today).length],
+    ['Số bài dự thi', D.entries.filter(e => inSel(e.categoryId)).length]
+  ].map(([k, v]) => `<div class="stat"><span class="meta">${k}</span><b>${v}</b></div>`).join('');
+  $('resultsBox').innerHTML = D.categories.filter(c => inSel(c.id)).map(c => {
+    const rk = ranking(c.id), total = rk.reduce((a, e) => a + e.n, 0), max = Math.max(1, ...rk.map(r => r.n));
+    return `<div class="cat-head" style="margin-top:18px"><h2>${esc(c.name)}</h2>${phaseText(c.state)}</div>
+      <div class="table-wrap"><table><thead><tr><th>Hạng</th><th>Bài dự thi</th><th>Tác giả</th><th>Phòng ban</th><th style="width:32%">Số phiếu</th></tr></thead><tbody>` +
+      (rk.map(r => `<tr><td>${r.n ? r.rank : '—'}</td><td>${esc(r.title)}${r.visible ? '' : ' <span class="badge">ẩn</span>'}</td><td>${esc(r.author)}</td><td>${esc(r.department)}</td>
+        <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><span style="width:${r.n / max * 100}%"></span></div><b>${r.n}</b><span class="meta">${total ? Math.round(r.n / total * 100) : 0}%</span></div></td></tr>`).join('')
+        || '<tr><td colspan="5" class="meta">Chưa có bài.</td></tr>') + '</tbody></table></div>';
+  }).join('');
+}
+
+function filteredVotes() {
+  const q = $('voteSearch').value.trim().toLowerCase();
+  return D.votes.filter(v => inSel(catOfVote(v)) &&
+    (!q || [v.name, v.email, v.entryTitle, (entryById(v.entryId) || {}).title].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => new Date(b.time) - new Date(a.time));
+}
+function renderVotes() {
+  const list = filteredVotes();
+  $('votesBody').innerHTML = list.map(v => `<tr><td style="white-space:nowrap">${esc(fmt(v.time))}</td><td>${esc(v.name)}</td><td>${esc(v.email)}</td>
+    <td>${esc((entryById(v.entryId) || {}).title || v.entryTitle)}</td><td>${esc(catName(catOfVote(v)))}</td>
+    <td><button class="btn danger small" data-delvote="${esc(v.id)}">Xóa</button></td></tr>`).join('') || '<tr><td colspan="6" class="meta">Chưa có lượt bình chọn.</td></tr>';
+  // Dấu hiệu bất thường: một họ tên dùng nhiều email khác nhau
+  const byName = {};
+  D.votes.forEach(v => { const k = v.name.trim().toLowerCase(); (byName[k] = byName[k] || new Set()).add(v.email.toLowerCase()); });
+  const sus = Object.entries(byName).filter(([, s]) => s.size > 1).map(([n, s]) => `${n} (${s.size} email)`);
+  $('dupNote').textContent = sus.length ? '⚠ Cùng họ tên nhưng dùng nhiều email: ' + sus.join(', ') : '';
+}
+$('voteSearch').oninput = renderVotes;
+
+function renderEntries() {
+  $('entriesBody').innerHTML = D.entries.filter(e => inSel(e.categoryId)).map(e => `<tr><td>${esc(e.order)}</td>
+    <td>${imageUrl(e.imageUrl, e.videoUrl) ? `<img class="thumb" src="${esc(imageUrl(e.imageUrl, e.videoUrl))}" alt="">` : ''}</td>
+    <td><b>${esc(e.title)}</b><div class="meta">${esc(e.description.slice(0, 80))}</div></td>
+    <td>${esc(e.author)}<div class="meta">${esc(e.department)}</div></td>
+    <td>${esc(catName(e.categoryId))}</td>
+    <td>${e.visible ? 'Hiện' : '<span class="badge">Ẩn</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn ghost small" data-edit="${esc(e.id)}">Sửa</button> <button class="btn danger small" data-delentry="${esc(e.id)}">Xóa</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="meta">Chưa có bài. Bấm "+ Thêm bài dự thi".</td></tr>';
+  $('deptList').innerHTML = [...new Set(D.entries.map(e => e.department).filter(Boolean))].map(d => `<option value="${esc(d)}">`).join('');
+}
+
+function renderCats() {
+  const real = D.categories.filter(c => c.id);
+  $('catsBody').innerHTML = real.map(c => `<tr><td>${esc(c.order)}</td><td><b>${esc(c.name)}</b><div class="meta">${esc(c.description)}</div></td>
+    <td>${esc(fmt(c.startAt)) || '<span class="meta">theo giờ chung</span>'}</td><td>${esc(fmt(c.endAt)) || '<span class="meta">theo giờ chung</span>'}</td>
+    <td>${phaseText(c.state)}</td><td>${D.entries.filter(e => e.categoryId === c.id).length}</td>
+    <td style="white-space:nowrap"><button class="btn ghost small" data-editcat="${esc(c.id)}">Sửa</button> <button class="btn danger small" data-delcat="${esc(c.id)}">Xóa</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="meta">Chưa có hạng mục. Mọi bài sẽ nằm chung một nhóm.</td></tr>';
+}
+
+function toLocalInput(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return ''; d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+const fromLocalInput = v => v ? new Date(v).toISOString() : '';
+function renderSettings() {
+  const f = $('settingsForm');
+  for (const k of Object.keys(D.settings)) if (f.elements[k]) f.elements[k].value = k.endsWith('At') ? toLocalInput(D.settings[k]) : D.settings[k];
+}
+$('settingsForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target, s = {};
+  ['contestName', 'intro', 'votingOpen', 'maxVotesPerEmail', 'allowedEmailDomain', 'publishResults'].forEach(k => s[k] = f.elements[k].value.trim());
+  s.allowedEmailDomain = s.allowedEmailDomain.replace(/^@/, '');
+  ['startAt', 'endAt'].forEach(k => s[k] = fromLocalInput(f.elements[k].value));
+  $('settingsMsg').className = 'msg'; $('settingsMsg').textContent = 'Đang lưu…';
+  try { await call({ action: 'saveSettings', settings: s }); $('settingsMsg').className = 'msg ok'; $('settingsMsg').textContent = 'Đã lưu.'; await reload(); }
+  catch (e) { $('settingsMsg').className = 'msg err'; $('settingsMsg').textContent = e.message; }
+};
+
+const closeModals = () => document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
+
+// ----- Bài dự thi -----
+function openEntry(e) {
+  const f = $('entryForm'); f.reset();
+  $('entryModalTitle').textContent = e ? 'Sửa bài dự thi' : 'Thêm bài dự thi';
+  $('entryCat').innerHTML = D.categories.filter(c => c.id).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('') + '<option value="">(Không hạng mục)</option>';
+  const v = e || { visible: true, order: D.entries.length + 1, categoryId: selCat() !== '*' ? selCat() : ((D.categories.find(c => c.id) || {}).id || '') };
+  ['id', 'title', 'author', 'department', 'description', 'imageUrl', 'videoUrl', 'order'].forEach(k => f.elements[k].value = v[k] ?? '');
+  f.elements.categoryId.value = v.categoryId || '';
+  f.elements.visible.value = String(v.visible !== false);
+  $('imgFile').value = ''; preview(); $('entryMsg').textContent = '';
+  $('entryModal').classList.add('show');
+}
+function preview() {
+  const u = imageUrl($('entryForm').elements.imageUrl.value.trim());
+  $('imgPreview').classList.toggle('hidden', !u); if (u) $('imgPreview').src = u;
+}
+$('entryForm').elements.imageUrl.oninput = preview;
+$('addEntry').onclick = () => openEntry(null);
+
+function compress(file) { // tối đa 1600px, JPEG
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => rej(new Error('Không đọc được ảnh'));
+    img.src = url;
+  });
+}
+$('imgFile').onchange = async () => {
+  const file = $('imgFile').files[0]; if (!file) return;
+  $('entryMsg').className = 'msg'; $('entryMsg').textContent = 'Đang tải ảnh lên…'; $('entrySave').disabled = true;
+  try {
+    const r = await call({ action: 'uploadImage', dataUrl: await compress(file), fileName: file.name.replace(/\.\w+$/, '') + '.jpg' });
+    $('entryForm').elements.imageUrl.value = r.url; preview();
+    $('entryMsg').className = 'msg ok'; $('entryMsg').textContent = 'Đã tải ảnh lên.';
+  } catch (e) { $('entryMsg').className = 'msg err'; $('entryMsg').textContent = e.message; }
+  $('entrySave').disabled = false;
+};
+$('entryForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target, entry = {};
+  ['id', 'title', 'author', 'department', 'categoryId', 'description', 'imageUrl', 'videoUrl', 'order'].forEach(k => entry[k] = f.elements[k].value.trim());
+  entry.visible = f.elements.visible.value === 'true';
+  $('entryMsg').className = 'msg'; $('entryMsg').textContent = 'Đang lưu…'; $('entrySave').disabled = true;
+  try { await call({ action: 'saveEntry', entry }); closeModals(); await reload(); }
+  catch (e) { $('entryMsg').className = 'msg err'; $('entryMsg').textContent = e.message; }
+  $('entrySave').disabled = false;
+};
+
+// ----- Hạng mục -----
+function openCat(c) {
+  const f = $('catForm'); f.reset();
+  $('catModalTitle').textContent = c ? 'Sửa hạng mục' : 'Thêm hạng mục';
+  const v = c || { order: D.categories.filter(x => x.id).length + 1 };
+  f.elements.id.value = v.id || ''; f.elements.name.value = v.name || ''; f.elements.description.value = v.description || '';
+  f.elements.startAt.value = toLocalInput(v.startAt); f.elements.endAt.value = toLocalInput(v.endAt); f.elements.order.value = v.order ?? '';
+  $('catMsg').textContent = '';
+  $('catModal').classList.add('show');
+}
+$('addCat').onclick = () => openCat(null);
+$('catForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target;
+  const category = { id: f.elements.id.value, name: f.elements.name.value.trim(), description: f.elements.description.value.trim(),
+    startAt: fromLocalInput(f.elements.startAt.value), endAt: fromLocalInput(f.elements.endAt.value), order: f.elements.order.value };
+  if (category.startAt && category.endAt && category.startAt >= category.endAt) { $('catMsg').className = 'msg err'; $('catMsg').textContent = 'Giờ đóng phải sau giờ mở.'; return; }
+  try { await call({ action: 'saveCategory', category }); closeModals(); await reload(); }
+  catch (e) { $('catMsg').className = 'msg err'; $('catMsg').textContent = e.message; }
+};
+
+document.addEventListener('click', async ev => {
+  if (ev.target.classList.contains('modal') || ev.target.closest('[data-close]')) return closeModals();
+  const t = ev.target.closest('[data-edit],[data-delentry],[data-delvote],[data-editcat],[data-delcat]'); if (!t) return;
+  try {
+    if (t.dataset.edit) return openEntry(entryById(t.dataset.edit));
+    if (t.dataset.editcat) return openCat(D.categories.find(c => c.id === t.dataset.editcat));
+    if (t.dataset.delentry) {
+      const n = D.counts[t.dataset.delentry] || 0;
+      if (!confirm(`Xóa bài "${entryById(t.dataset.delentry).title}"?` + (n ? `\nBài đang có ${n} phiếu. Phiếu vẫn được giữ trong Google Sheet nhưng không còn tính vào bảng xếp hạng.` : ''))) return;
+      await call({ action: 'deleteEntry', id: t.dataset.delentry });
+    }
+    if (t.dataset.delcat) {
+      if (!confirm(`Xóa hạng mục "${catName(t.dataset.delcat)}"?`)) return;
+      await call({ action: 'deleteCategory', id: t.dataset.delcat });
+    }
+    if (t.dataset.delvote) {
+      const v = D.votes.find(x => x.id === t.dataset.delvote);
+      if (!confirm(`Xóa lượt bình chọn của ${v.name} (${v.email})?`)) return;
+      await call({ action: 'deleteVote', id: v.id });
+    }
+    await reload();
+  } catch (e) { alert(e.message); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+
+// ----- Xuất Excel -----
+$('exportXlsx').onclick = () => {
+  const cats = D.categories.filter(c => inSel(c.id));
+  const rank = [['Hạng mục', 'Hạng', 'Bài dự thi', 'Tác giả', 'Phòng ban', 'Số phiếu', 'Tỷ lệ %']];
+  cats.forEach(c => { const rk = ranking(c.id), tot = rk.reduce((a, e) => a + e.n, 0);
+    rk.forEach(e => rank.push([c.name, e.rank, e.title, e.author, e.department, e.n, tot ? Math.round(e.n / tot * 1000) / 10 : 0])); });
+  const votes = [['Thời gian', 'Họ tên', 'Email', 'Bài bình chọn', 'Hạng mục']];
+  D.votes.filter(v => inSel(catOfVote(v))).sort((a, b) => new Date(a.time) - new Date(b.time))
+    .forEach(v => votes.push([new Date(v.time).toLocaleString('vi-VN'), v.name, v.email, (entryById(v.entryId) || {}).title || v.entryTitle, catName(catOfVote(v))]));
+  const voters = {}; D.votes.filter(v => inSel(catOfVote(v))).forEach(v => { const k = v.email.toLowerCase(); (voters[k] = voters[k] || { name: v.name, n: 0 }).n++; });
+  const vs = [['Email', 'Họ tên', 'Số lượt đã bầu'], ...Object.entries(voters).sort((a, b) => b[1].n - a[1].n).map(([e, o]) => [e, o.name, o.n])];
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  downloadXlsx(`ket-qua-binh-chon-${stamp}.xlsx`, [{ name: 'Xếp hạng', rows: rank }, { name: 'Lượt bình chọn', rows: votes }, { name: 'Người bình chọn', rows: vs }]);
+};
+
+if (PW) start();
+</script>
+</body>
+</html>

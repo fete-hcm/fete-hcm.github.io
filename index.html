@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bình chọn bài thi FETE HCM</title>
+<meta name="description" content="Xem và bình chọn các bài dự thi FETE HCM">
+<meta property="og:title" content="Bình chọn bài thi FETE HCM">
+<meta property="og:description" content="Xem và bình chọn các bài dự thi của nhân viên">
+<meta name="theme-color" content="#c8102e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="demoBar" class="demo-bar hidden">Đang chạy chế độ DEMO: dữ liệu chỉ lưu trên trình duyệt này.</div>
+<header class="hero"><div class="wrap">
+  <h1 id="contestName">Đang tải…</h1>
+  <p id="intro"></p>
+</div></header>
+
+<nav class="cat-nav" id="catNav"><div class="wrap chips" id="chips"></div></nav>
+
+<main class="wrap">
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Tìm tên bài, tác giả, phòng ban…">
+    <select id="sortBy"><option value="order">Thứ tự mặc định</option><option value="name">Tên A→Z</option></select>
+  </div>
+  <div id="sections"></div>
+  <div id="empty" class="empty hidden">Chưa có bài dự thi nào.</div>
+</main>
+<footer>FETE HCM · <a href="admin.html" rel="nofollow">Quản trị</a></footer>
+
+<!-- Chi tiết bài -->
+<div class="modal" id="detailModal"><div class="dialog wide">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <div id="detailBody"></div>
+  <div class="dlg-actions">
+    <button class="btn ghost" data-share-current>Chia sẻ</button>
+    <button class="btn" id="detailVote">Bình chọn bài này</button>
+  </div>
+</div></div>
+
+<!-- Bình chọn -->
+<div class="modal" id="voteModal"><div class="dialog">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <h2>Bình chọn</h2>
+  <p>Bạn đang bình chọn cho: <b id="voteTitle"></b></p>
+  <form id="voteForm">
+    <label for="vName">Họ và tên *</label>
+    <input id="vName" type="text" required autocomplete="name" maxlength="80">
+    <label for="vEmail">Email công ty *</label>
+    <input id="vEmail" type="email" required autocomplete="email" maxlength="120" inputmode="email">
+    <div class="meta" id="voteRule" style="margin-top:6px"></div>
+    <div class="msg" id="voteMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" data-close>Hủy</button>
+      <button type="submit" class="btn" id="voteSubmit">Gửi bình chọn</button>
+    </div>
+  </form>
+</div></div>
+
+<!-- Chia sẻ -->
+<div class="modal" id="shareModal"><div class="dialog">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <h2>Chia sẻ bài dự thi</h2>
+  <p id="shareTitle" class="meta"></p>
+  <div class="share-row">
+    <input id="shareLink" type="text" readonly>
+    <button class="btn" id="copyLink">Sao chép</button>
+  </div>
+  <div class="share-btns">
+    <a id="shareFb" class="btn ghost" target="_blank" rel="noopener">Facebook</a>
+    <a id="shareMail" class="btn ghost">Email</a>
+    <button id="shareNative" class="btn ghost hidden">Ứng dụng khác…</button>
+  </div>
+  <div class="msg ok" id="shareMsg"></div>
+</div></div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="api.js"></script>
+<script>
+const { esc, embedUrl, imageUrl, fmt } = FeteUtil;
+const $ = id => document.getElementById(id);
+let DATA = null, current = null, activeCat = null, timer = null;
+const voted = new Set(JSON.parse(localStorage.getItem('fete_voted') || '[]'));
+if (FeteAPI.demo) $('demoBar').classList.remove('hidden');
+
+const catById = id => DATA.categories.find(c => c.id === id) || DATA.categories[0];
+
+async function load() {
+  try {
+    DATA = await FeteAPI.getPublic();
+    if (!DATA.ok) throw new Error(DATA.error);
+  } catch (e) {
+    $('contestName').textContent = 'Không tải được dữ liệu';
+    $('intro').textContent = 'Vui lòng tải lại trang. (' + e.message + ')';
+    return;
+  }
+  const s = DATA.settings;
+  document.title = s.contestName;
+  $('contestName').textContent = s.contestName;
+  $('intro').textContent = s.intro;
+  // Thêm tùy chọn sắp xếp theo số phiếu khi có kết quả công khai
+  if (DATA.categories.some(c => c.state.resultsPublic) && !$('sortBy').querySelector('[value=votes]'))
+    $('sortBy').insertAdjacentHTML('afterbegin', '<option value="votes">Nhiều phiếu nhất</option>');
+  renderChips();
+  render();
+  openFromLink();
+  clearInterval(timer); timer = setInterval(tick, 1000); tick();
+}
+
+function statusText(st) {
+  if (st.open) return st.endAt ? 'Đang mở · còn <span data-count="' + esc(st.endAt) + '"></span>' : 'Đang mở bình chọn';
+  if (st.phase === 'upcoming') return 'Mở lúc ' + esc(fmt(st.startAt)) + ' · còn <span data-count="' + esc(st.startAt) + '"></span>';
+  if (st.phase === 'ended') return 'Đã kết thúc ' + esc(fmt(st.endAt));
+  return esc(st.reason);
+}
+function tick() {
+  let reload = false;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    let ms = new Date(el.dataset.count) - Date.now();
+    if (ms <= 0) { el.textContent = '0 giây'; reload = true; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+    el.textContent = d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${m} phút ${s} giây`;
+  });
+  if (reload) { clearInterval(timer); setTimeout(load, 1500); }
+}
+
+function renderChips() {
+  const cats = DATA.categories;
+  $('catNav').classList.toggle('hidden', cats.length < 2);
+  $('chips').innerHTML = `<button class="chip ${activeCat === null ? 'active' : ''}" data-cat="*">Tất cả</button>` +
+    cats.map(c => `<button class="chip ${activeCat === c.id ? 'active' : ''}" data-cat="${esc(c.id)}">${esc(c.name)} <span class="dot ${c.state.open ? 'on' : ''}"></span></button>`).join('');
+}
+
+function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '#' + rank; }
+
+function render() {
+  const q = $('search').value.trim().toLowerCase(), sort = $('sortBy').value;
+  const cats = DATA.categories.filter(c => activeCat === null || c.id === activeCat);
+  let total = 0;
+  $('sections').innerHTML = cats.map(c => {
+    let list = DATA.entries.filter(e => e.categoryId === c.id &&
+      (!q || [e.title, e.author, e.department, e.description].join(' ').toLowerCase().includes(q)));
+    // xếp hạng (chỉ khi kết quả công khai)
+    if (c.state.resultsPublic) {
+      const sorted = [...list].sort((a, b) => b.votes - a.votes); let r = 0, prev = null;
+      sorted.forEach((e, i) => { if (e.votes !== prev) { r = i + 1; prev = e.votes; } e.rank = e.votes > 0 ? r : null; });
+    }
+    if (sort === 'name') list.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+    if (sort === 'votes' && c.state.resultsPublic) list.sort((a, b) => b.votes - a.votes);
+    total += list.length;
+    if (!list.length && q) return '';
+    return `<section class="cat-section">
+      <div class="cat-head">
+        <div><h2>${esc(c.name)}</h2>${c.description ? `<p class="meta">${esc(c.description)}</p>` : ''}</div>
+        <span class="status ${c.state.open ? 'on' : ''}">${statusText(c.state)}</span>
+      </div>
+      ${c.state.resultsPublic ? '<p class="result-note">Kết quả bình chọn đã được công bố.</p>' : ''}
+      <div class="grid">${list.map(e => card(e, c)).join('') || '<p class="meta">Chưa có bài trong hạng mục này.</p>'}</div>
+    </section>`;
+  }).join('');
+  $('empty').classList.toggle('hidden', total > 0);
+}
+
+function card(e, c) {
+  const img = imageUrl(e.imageUrl, e.videoUrl), can = c.state.open && !voted.has(e.id);
+  return `<article class="card" id="e-${esc(e.id)}">
+    <div class="media" data-detail="${esc(e.id)}" role="button" tabindex="0" aria-label="Xem ${esc(e.title)}">
+      ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph">🖼</span>'}
+      ${e.videoUrl ? '<span class="play">▶</span>' : ''}
+      ${e.rank ? `<span class="rank">${medal(e.rank)}</span>` : ''}
+    </div>
+    <div class="body">
+      <h3>${esc(e.title)}</h3>
+      <div class="meta">${esc(e.author)}${e.department ? ' · ' + esc(e.department) : ''}</div>
+      <div class="desc">${esc(e.description)}</div>
+      <div class="actions">
+        ${c.state.open || voted.has(e.id) ? `<button class="btn small" data-vote="${esc(e.id)}" ${can ? '' : 'disabled'}>${voted.has(e.id) ? '✓ Đã bình chọn' : 'Bình chọn'}</button>` : ''}
+        <button class="btn ghost small" data-detail="${esc(e.id)}">Chi tiết</button>
+        <button class="btn ghost small icon" data-share="${esc(e.id)}" aria-label="Chia sẻ">↗</button>
+        ${e.votes !== undefined ? `<span class="badge">${e.votes} phiếu</span>` : ''}
+      </div>
+    </div></article>`;
+}
+
+function openModal(id) { document.querySelectorAll('.modal').forEach(m => m.classList.remove('show')); if (id !== 'detailModal' && id !== 'shareModal') $('detailBody').innerHTML = ''; $(id).classList.add('show'); document.body.classList.add('noscroll'); }
+function closeModals() {
+  document.querySelectorAll('.modal').forEach(m => m.classList.remove('show')); document.body.classList.remove('noscroll');
+  $('detailBody').innerHTML = ''; // dừng video
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+document.addEventListener('click', ev => {
+  if (ev.target.classList.contains('modal')) return closeModals();
+  const t = ev.target.closest('[data-vote],[data-detail],[data-close],[data-cat],[data-share],[data-share-current]');
+  if (!t) return;
+  if (t.dataset.close !== undefined) return closeModals();
+  if (t.dataset.cat) { activeCat = t.dataset.cat === '*' ? null : t.dataset.cat; renderChips(); render(); return; }
+  if (t.dataset.shareCurrent !== undefined) return openShare(current);
+  const e = DATA.entries.find(x => x.id === (t.dataset.vote || t.dataset.detail || t.dataset.share));
+  if (!e) return;
+  current = e;
+  if (t.dataset.vote) openVote(); else if (t.dataset.share) openShare(e); else openDetail();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModals();
+  if (e.key === 'Enter' && e.target.matches('.media[data-detail]')) e.target.click();
+});
+
+function openDetail() {
+  const e = current, c = catById(e.categoryId), emb = embedUrl(e.videoUrl), img = imageUrl(e.imageUrl);
+  $('detailBody').innerHTML = `<h2>${esc(e.title)}</h2>
+    <div class="meta">${esc(e.author)}${e.department ? ' · ' + esc(e.department) : ''} · ${esc(c.name)}${e.votes !== undefined ? ` · <b>${e.votes} phiếu</b>` : ''}</div>
+    ${emb ? `<div class="video"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></div>` :
+      e.videoUrl ? `<p><a href="${esc(e.videoUrl)}" target="_blank" rel="noopener">Mở video ↗</a></p>` : ''}
+    ${img ? `<img class="detail-img" src="${esc(img)}" alt="">` : ''}
+    <p style="white-space:pre-wrap">${esc(e.description)}</p>`;
+  const can = c.state.open && !voted.has(e.id);
+  $('detailVote').classList.toggle('hidden', !c.state.open && !voted.has(e.id));
+  $('detailVote').disabled = !can;
+  $('detailVote').textContent = voted.has(e.id) ? '✓ Đã bình chọn' : 'Bình chọn bài này';
+  openModal('detailModal');
+  history.replaceState(null, '', '#bai-' + e.id);
+}
+$('detailVote').onclick = () => openVote();
+
+function openVote() {
+  const c = catById(current.categoryId);
+  if (!c.state.open) return;
+  $('voteTitle').textContent = current.title;
+  $('vName').value = localStorage.getItem('fete_name') || '';
+  $('vEmail').value = localStorage.getItem('fete_email') || '';
+  const s = DATA.settings, max = parseInt(s.maxVotesPerEmail) || 1, dom = (s.allowedEmailDomain || '').replace(/^@/, '');
+  $('vEmail').placeholder = dom ? 'ten@' + dom : '';
+  $('voteRule').textContent = `Mỗi email được bình chọn tối đa ${max} bài${DATA.categories.length > 1 ? ' trong mỗi hạng mục' : ''}, mỗi bài 1 lần.` +
+    (dom ? ` Chỉ chấp nhận email @${dom}.` : '');
+  $('voteMsg').textContent = ''; $('voteMsg').className = 'msg';
+  $('voteSubmit').disabled = false;
+  openModal('voteModal');
+  setTimeout(() => ($('vName').value ? $('vEmail') : $('vName')).focus(), 50);
+}
+
+$('voteForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const name = $('vName').value.trim(), email = $('vEmail').value.trim().toLowerCase();
+  const dom = (DATA.settings.allowedEmailDomain || '').replace(/^@/, '').toLowerCase();
+  if (dom && !email.endsWith('@' + dom)) { $('voteMsg').className = 'msg err'; $('voteMsg').textContent = 'Vui lòng dùng email @' + dom; return; }
+  $('voteSubmit').disabled = true; $('voteMsg').className = 'msg'; $('voteMsg').textContent = 'Đang gửi…';
+  try {
+    const r = await FeteAPI.post({ action: 'vote', entryId: current.id, name, email, userAgent: navigator.userAgent });
+    if (!r.ok) throw new Error(r.error);
+    localStorage.setItem('fete_name', name); localStorage.setItem('fete_email', email);
+    voted.add(current.id); localStorage.setItem('fete_voted', JSON.stringify([...voted]));
+    $('voteMsg').className = 'msg ok';
+    $('voteMsg').textContent = 'Cảm ơn bạn đã bình chọn!' + (r.remaining > 0 ? ` Bạn còn ${r.remaining} lượt trong hạng mục này.` : '');
+    render();
+    setTimeout(closeModals, 1800);
+  } catch (e) {
+    $('voteMsg').className = 'msg err'; $('voteMsg').textContent = e.message;
+    if (/đã bình chọn cho bài này/.test(e.message)) { voted.add(current.id); localStorage.setItem('fete_voted', JSON.stringify([...voted])); render(); }
+    else $('voteSubmit').disabled = false;
+  }
+};
+
+// ----- Chia sẻ -----
+function linkFor(e) { return location.origin + location.pathname + '#bai-' + e.id; }
+function openShare(e) {
+  current = e;
+  const url = linkFor(e), text = `Bình chọn cho "${e.title}" tại ${DATA.settings.contestName}`;
+  $('shareTitle').textContent = e.title;
+  $('shareLink').value = url;
+  $('shareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url);
+  $('shareMail').href = 'mailto:?subject=' + encodeURIComponent(text) + '&body=' + encodeURIComponent(text + '\n' + url);
+  $('shareNative').classList.toggle('hidden', !navigator.share);
+  $('shareNative').onclick = () => navigator.share({ title: e.title, text, url }).catch(() => {});
+  $('shareMsg').textContent = '';
+  openModal('shareModal');
+}
+$('copyLink').onclick = async () => {
+  try { await navigator.clipboard.writeText($('shareLink').value); }
+  catch { $('shareLink').select(); document.execCommand('copy'); }
+  $('shareMsg').textContent = 'Đã sao chép link.';
+};
+
+// Mở thẳng bài khi vào bằng link chia sẻ (#bai-<id>)
+function openFromLink() {
+  const m = location.hash.match(/^#bai-(.+)$/); if (!m) return;
+  const e = DATA.entries.find(x => x.id === decodeURIComponent(m[1]));
+  if (e) { current = e; openDetail(); }
+}
+window.addEventListener('hashchange', () => DATA && openFromLink());
+
+$('search').oninput = render; $('sortBy').onchange = render;
+load();
+</script>
+</body>
+</html>
