@@ -8,6 +8,11 @@
 <meta property="og:title" content="DẤU ẤN 20 - DESIGN OUR JOURNEY">
 <meta property="og:description" content="Xem và bình chọn các bài dự thi của nhân viên">
 <meta name="theme-color" content="#006400">
+<meta property="og:image" content="https://fete-hcm.github.io/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -15,7 +20,9 @@
 <body>
 <div id="demoBar" class="demo-bar hidden">Đang chạy chế độ DEMO: dữ liệu chỉ lưu trên trình duyệt này.</div>
 <header class="hero"><div class="wrap">
-  <h1 id="contestName">Đang tải…</h1>
+  <div class="brandbar"><img class="logo" src="img/logo-fpts.png" alt="FPT Securities" width="360" height="250"></div>
+  <img class="banner" src="img/banner.jpg" alt="DẤU ẤN 20 - DESIGN OUR JOURNEY" width="1600" height="900" fetchpriority="high">
+  <h1 id="contestName" class="sr-only">Đang tải…</h1>
   <p id="intro"></p>
 </div></header>
 
@@ -94,7 +101,7 @@ async function load() {
     DATA = await FeteAPI.getPublic();
     if (!DATA.ok) throw new Error(DATA.error);
   } catch (e) {
-    $('contestName').textContent = 'Không tải được dữ liệu';
+    $('contestName').textContent = 'Không tải được dữ liệu'; $('contestName').classList.remove('sr-only');
     $('intro').textContent = 'Vui lòng tải lại trang. (' + e.message + ')';
     return;
   }

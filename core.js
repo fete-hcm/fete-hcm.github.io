@@ -4,7 +4,7 @@
  *               getSettings(), setSettings(obj), checkPassword(pw), withLock(fn), uploadImage(dataUrl,name), uuid()
  */
 var FETE_DEFAULT_SETTINGS = {
-  contestName: 'Cuộc thi FETE HCM',
+  contestName: 'DẤU ẤN 20 - DESIGN OUR JOURNEY',
   intro: 'Hãy xem các bài dự thi và bình chọn cho bài bạn yêu thích nhất!',
   votingOpen: 'true',            // công tắc tổng
   startAt: '',                   // giờ mở chung (hạng mục có thể đặt riêng)
@@ -13,6 +13,7 @@ var FETE_DEFAULT_SETTINGS = {
   allowedEmailDomain: 'fpts.com.vn',
   publishResults: 'never'        // never | afterClose | always
 };
+var FETE_DESC_MAX = 300;
 var FETE_TABLES = {
   entries: ['id', 'title', 'author', 'department', 'categoryId', 'description', 'imageUrl', 'videoUrl', 'order', 'visible', 'createdAt'],
   votes: ['id', 'time', 'entryId', 'entryTitle', 'categoryId', 'name', 'email', 'userAgent'],
@@ -93,6 +94,7 @@ function FeteCore(store) {
     entries.forEach(function (e) {
       var c = catOf(e, cats);
       if (c && c.state.resultsPublic) e.votes = counts[e.id] || 0;
+      delete e.author; delete e.department; // tên tác giả chỉ admin xem
     });
     return {
       ok: true, serverTime: now.toISOString(),
@@ -155,6 +157,7 @@ function FeteCore(store) {
   }
   function saveEntry(e) {
     if (!e || !str(e.title).trim()) throw new Error('Thiếu tên bài dự thi');
+    if (str(e.description).length > FETE_DESC_MAX) throw new Error('Mô tả tối đa ' + FETE_DESC_MAX + ' ký tự');
     var rows = store.read('entries');
     var id = str(e.id) || store.uuid();
     var existing = rows.filter(function (r) { return str(r.id) === id; })[0];
