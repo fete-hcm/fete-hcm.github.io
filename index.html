@@ -13,9 +13,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">Đang chạy chế độ DEMO: dữ liệu chỉ lưu trên trình duyệt này.</div>
@@ -32,7 +35,7 @@
     <input id="search" type="search" placeholder="Tìm tên bài, mô tả…">
     <select id="sortBy"><option value="order">Thứ tự mặc định</option><option value="name">Tên A→Z</option></select>
   </div>
-  <div id="sections"></div>
+  <div id="sections"><div class="grid skeleton" aria-hidden="true"><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div><div class="card"><div class="media"></div><div class="body"><div class="line"></div><div class="line short"></div></div></div></div></div>
   <div id="empty" class="empty hidden">Chưa có bài dự thi nào.</div>
 </main>
 <footer>DẤU ẤN 20 - DESIGN OUR JOURNEY · <a href="admin.html" rel="nofollow">Quản trị</a></footer>
@@ -85,7 +88,7 @@
 
 <script src="config.js"></script>
 <script src="core.js"></script>
-<script src="api.js"></script>
+<script src="api.js?v=2"></script>
 <script>
 const { esc, embedUrl, imageUrl, fmt } = FeteUtil;
 const $ = id => document.getElementById(id);
@@ -95,15 +98,29 @@ if (FeteAPI.demo) $('demoBar').classList.remove('hidden');
 
 const catById = id => DATA.categories.find(c => c.id === id) || DATA.categories[0];
 
+let firstShow = true;
 async function load() {
+  // 1) Có dữ liệu lần trước thì hiện ngay, không phải chờ máy chủ
+  const cached = DATA ? null : FeteAPI.getCachedPublic();
+  if (cached) show(cached);
+  // 2) Lấy dữ liệu mới nhất rồi cập nhật lại
+  let fresh;
   try {
-    DATA = await FeteAPI.getPublic();
-    if (!DATA.ok) throw new Error(DATA.error);
+    fresh = await FeteAPI.getPublic();
+    if (!fresh.ok) throw new Error(fresh.error);
   } catch (e) {
+    if (DATA) return; // đang hiện dữ liệu cũ thì giữ nguyên
+    $('sections').innerHTML = '';
     $('contestName').textContent = 'Không tải được dữ liệu';
     $('intro').textContent = 'Vui lòng tải lại trang. (' + e.message + ')';
     return;
   }
+  show(fresh);
+}
+
+function show(data) {
+  DATA = data;
+  if (current) current = DATA.entries.find(x => x.id === current.id) || current;
   const s = DATA.settings;
   document.title = s.contestName;
   $('contestName').textContent = s.contestName;
@@ -113,7 +130,7 @@ async function load() {
     $('sortBy').insertAdjacentHTML('afterbegin', '<option value="votes">Nhiều phiếu nhất</option>');
   renderChips();
   render();
-  openFromLink();
+  if (firstShow) { firstShow = false; openFromLink(); }
   clearInterval(timer); timer = setInterval(tick, 1000); tick();
 }
 
@@ -172,10 +189,10 @@ function render() {
 }
 
 function card(e, c) {
-  const img = imageUrl(e.imageUrl, e.videoUrl), can = c.state.open && !voted.has(e.id);
+  const img = imageUrl(e.imageUrl, e.videoUrl, 640), can = c.state.open && !voted.has(e.id);
   return `<article class="card" id="e-${esc(e.id)}">
     <div class="media" data-detail="${esc(e.id)}" role="button" tabindex="0" aria-label="Xem ${esc(e.title)}">
-      ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph">🖼</span>'}
+      ${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : '<span class="ph">🖼</span>'}
       ${e.videoUrl ? '<span class="play">▶</span>' : ''}
       ${e.rank ? `<span class="rank">${medal(e.rank)}</span>` : ''}
     </div>

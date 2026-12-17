@@ -7,6 +7,15 @@
     const r = await fetch(API_URL + '?action=public');
     return r.json();
   }
+
+  // Lưu tạm dữ liệu công khai lần trước để lần mở sau hiện ngay, rồi cập nhật ngầm
+  const CACHE_KEY = 'fete_public_cache_v1';
+  function readCache() {
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.ok ? c : null; } catch (e) { return null; }
+  }
+  function writeCache(d) {
+    try { if (d && d.ok) localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) { /* hết dung lượng: bỏ qua */ }
+  }
   async function realPost(body) {
     // text/plain để tránh preflight CORS với Apps Script
     const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
@@ -55,7 +64,8 @@
 
   window.FeteAPI = {
     demo: DEMO,
-    getPublic: () => (DEMO ? demoCall(c => c.handleGet({ action: 'public' })) : realGet()),
+    getPublic: async () => { const d = await (DEMO ? demoCall(c => c.handleGet({ action: 'public' })) : realGet()); if (!DEMO) writeCache(d); return d; },
+    getCachedPublic: () => (DEMO ? null : readCache()),
     post: body => (DEMO ? demoCall(c => c.handlePost(body)) : realPost(body)),
     resetDemo: () => localStorage.removeItem(KEY)
   };
@@ -74,7 +84,8 @@
       return '';
     },
     // Link ảnh Google Drive dạng chia sẻ -> link hiển thị được; ảnh từ YouTube nếu chỉ có video
-    imageUrl(url, videoUrl) {
+    // width: bề rộng ảnh Drive cần lấy (thẻ bài dùng ảnh nhỏ, trang chi tiết dùng ảnh lớn)
+    imageUrl(url, videoUrl, width) {
       if (!url && videoUrl) {
         const y = String(videoUrl).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
         if (y) return 'https://img.youtube.com/vi/' + y[1] + '/hqdefault.jpg';
@@ -82,7 +93,7 @@
       }
       if (!url) return '';
       const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([\w-]+)/);
-      if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600';
+      if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w' + (width || 1600);
       return url;
     },
     fmt(d) { return d ? new Date(d).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : ''; },
