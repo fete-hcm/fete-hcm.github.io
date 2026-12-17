@@ -92,7 +92,7 @@
         return '';
       }
       if (!url) return '';
-      const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([\w-]+)/);
+      const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=|thumbnail\?id=)([\w-]+)/);
       if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w' + (width || 1600);
       return url;
     },
