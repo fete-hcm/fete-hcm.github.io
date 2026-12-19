@@ -125,3 +125,22 @@ body.noscroll{overflow:hidden}
 .skeleton .line.short{width:55%}
 @keyframes skel{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skeleton .media,.skeleton .line{animation:none}}
+
+/* ===== Sửa hiển thị (v10) ===== */
+/* Ảnh bài dự thi (logo) hiển thị trọn vẹn, không bị cắt */
+.card .media{background:#fff;border-bottom:1px solid var(--line)}
+.card .media img{object-fit:contain;padding:8px}
+header.hero h1{text-wrap:balance}
+header.hero h1 .t{white-space:nowrap}
+@media (max-width:640px){
+  /* Logo FPTS nằm trên, tiêu đề chiếm trọn chiều ngang bên dưới */
+  header.hero .wrap:has(.brandbar){display:block}
+  .brandbar{border-right:0;padding-right:0;margin-bottom:12px}
+  .brandbar .logo{height:44px}
+  header.hero h1{font-size:clamp(22px,6.6vw,28px);line-height:1.2;margin-bottom:8px}
+  header.hero h1 .t{display:block}
+  header.hero h1 .sep{display:none}
+  header.hero p{font-size:14px}
+  .card .media img{padding:6px}
+  .toolbar input{min-width:0;flex:1 1 100%}
+}

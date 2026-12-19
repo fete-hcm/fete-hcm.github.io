@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">Đang chạy chế độ DEMO: dữ liệu chỉ lưu trên trình duyệt này.</div>
@@ -123,7 +123,9 @@ function show(data) {
   if (current) current = DATA.entries.find(x => x.id === current.id) || current;
   const s = DATA.settings;
   document.title = s.contestName;
-  $('contestName').textContent = s.contestName;
+  // Tách tiêu đề tại dấu " - " để mỗi vế giữ nguyên một dòng, không bị rớt chữ giữa chừng
+  $('contestName').innerHTML = String(s.contestName).split(/\s+[-–—]\s+/)
+    .map(p => `<span class="t">${esc(p)}</span>`).join('<span class="sep"> - </span>');
   $('intro').textContent = s.intro;
   // Thêm tùy chọn sắp xếp theo số phiếu khi có kết quả công khai
   if (DATA.categories.some(c => c.state.resultsPublic) && !$('sortBy').querySelector('[value=votes]'))
