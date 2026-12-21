@@ -93,7 +93,10 @@
 const { esc, embedUrl, imageUrl, fmt } = FeteUtil;
 const $ = id => document.getElementById(id);
 let DATA = null, current = null, activeCat = null, timer = null;
-const voted = new Set(JSON.parse(localStorage.getItem('fete_voted') || '[]'));
+// Chỉ đánh dấu "đã bình chọn" trong phiên đang mở; việc chặn bầu trùng do máy chủ kiểm tra theo họ tên + phòng ban
+// (không lưu vào trình duyệt nữa, để máy dùng chung hoặc phiếu đã bị admin xóa không bị khóa nhầm)
+const voted = new Set();
+try { localStorage.removeItem('fete_voted'); } catch (e) {}
 if (FeteAPI.demo) $('demoBar').classList.remove('hidden');
 
 const catById = id => DATA.categories.find(c => c.id === id) || DATA.categories[0];
@@ -271,14 +274,14 @@ $('voteForm').onsubmit = async ev => {
     const r = await FeteAPI.post({ action: 'vote', entryId: current.id, name, department, userAgent: navigator.userAgent });
     if (!r.ok) throw new Error(r.error);
     localStorage.setItem('fete_name', name); localStorage.setItem('fete_dept', department);
-    voted.add(current.id); localStorage.setItem('fete_voted', JSON.stringify([...voted]));
+    voted.add(current.id);
     $('voteMsg').className = 'msg ok';
     $('voteMsg').textContent = 'Cảm ơn bạn đã bình chọn!' + (r.remaining > 0 ? ` Bạn còn ${r.remaining} lượt trong hạng mục này.` : '');
     render();
     setTimeout(closeModals, 1800);
   } catch (e) {
     $('voteMsg').className = 'msg err'; $('voteMsg').textContent = e.message;
-    if (/đã bình chọn cho bài này/.test(e.message)) { voted.add(current.id); localStorage.setItem('fete_voted', JSON.stringify([...voted])); render(); }
+    if (/đã bình chọn cho bài này/.test(e.message)) { voted.add(current.id); render(); }
     else $('voteSubmit').disabled = false;
   }
 };
