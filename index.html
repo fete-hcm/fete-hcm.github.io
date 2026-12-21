@@ -58,8 +58,8 @@
   <form id="voteForm">
     <label for="vName">Họ và tên *</label>
     <input id="vName" type="text" required autocomplete="name" maxlength="80">
-    <label for="vEmail">Email công ty *</label>
-    <input id="vEmail" type="email" required autocomplete="email" maxlength="120" inputmode="email">
+    <label for="vDept">Phòng ban *</label>
+    <input id="vDept" type="text" required autocomplete="organization-title" maxlength="80" placeholder="VD: Phòng Môi giới">
     <div class="meta" id="voteRule" style="margin-top:6px"></div>
     <div class="msg" id="voteMsg"></div>
     <div class="dlg-actions">
@@ -254,27 +254,23 @@ function openVote() {
   if (!c.state.open) return;
   $('voteTitle').textContent = current.title;
   $('vName').value = localStorage.getItem('fete_name') || '';
-  $('vEmail').value = localStorage.getItem('fete_email') || '';
-  const s = DATA.settings, max = parseInt(s.maxVotesPerEmail) || 1, dom = (s.allowedEmailDomain || '').replace(/^@/, '');
-  $('vEmail').placeholder = dom ? 'ten@' + dom : '';
-  $('voteRule').textContent = `Mỗi email được bình chọn tối đa ${max} bài${DATA.categories.length > 1 ? ' trong mỗi hạng mục' : ''}, mỗi bài 1 lần.` +
-    (dom ? ` Chỉ chấp nhận email @${dom}.` : '');
+  $('vDept').value = localStorage.getItem('fete_dept') || '';
+  const s = DATA.settings, max = parseInt(s.maxVotesPerEmail) || 1;
+  $('voteRule').textContent = `Mỗi người được bình chọn tối đa ${max} bài${DATA.categories.length > 1 ? ' trong mỗi hạng mục' : ''}, mỗi bài 1 lần.`;
   $('voteMsg').textContent = ''; $('voteMsg').className = 'msg';
   $('voteSubmit').disabled = false;
   openModal('voteModal');
-  setTimeout(() => ($('vName').value ? $('vEmail') : $('vName')).focus(), 50);
+  setTimeout(() => ($('vName').value ? $('vDept') : $('vName')).focus(), 50);
 }
 
 $('voteForm').onsubmit = async ev => {
   ev.preventDefault();
-  const name = $('vName').value.trim(), email = $('vEmail').value.trim().toLowerCase();
-  const dom = (DATA.settings.allowedEmailDomain || '').replace(/^@/, '').toLowerCase();
-  if (dom && !email.endsWith('@' + dom)) { $('voteMsg').className = 'msg err'; $('voteMsg').textContent = 'Vui lòng dùng email @' + dom; return; }
+  const name = $('vName').value.trim(), department = $('vDept').value.trim();
   $('voteSubmit').disabled = true; $('voteMsg').className = 'msg'; $('voteMsg').textContent = 'Đang gửi…';
   try {
-    const r = await FeteAPI.post({ action: 'vote', entryId: current.id, name, email, userAgent: navigator.userAgent });
+    const r = await FeteAPI.post({ action: 'vote', entryId: current.id, name, department, userAgent: navigator.userAgent });
     if (!r.ok) throw new Error(r.error);
-    localStorage.setItem('fete_name', name); localStorage.setItem('fete_email', email);
+    localStorage.setItem('fete_name', name); localStorage.setItem('fete_dept', department);
     voted.add(current.id); localStorage.setItem('fete_voted', JSON.stringify([...voted]));
     $('voteMsg').className = 'msg ok';
     $('voteMsg').textContent = 'Cảm ơn bạn đã bình chọn!' + (r.remaining > 0 ? ` Bạn còn ${r.remaining} lượt trong hạng mục này.` : '');

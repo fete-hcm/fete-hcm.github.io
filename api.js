@@ -38,7 +38,7 @@
         { id: 'a3', title: 'Video mẫu', author: 'Lê Văn C', department: 'Phòng IT', categoryId: 'c2', description: 'Hạng mục này đã đóng nên công bố kết quả.', imageUrl: '', videoUrl: '', order: 3, visible: 'true' }
       ],
       votes: [
-        { id: 'v1', time: new Date(now - 2 * day).toISOString(), entryId: 'a3', entryTitle: 'Video mẫu', categoryId: 'c2', name: 'Phạm D', email: 'd@fpts.com.vn' }
+        { id: 'v1', time: new Date(now - 2 * day).toISOString(), entryId: 'a3', entryTitle: 'Video mẫu', categoryId: 'c2', name: 'Phạm D', email: '', department: 'Phòng Kế toán' }
       ]
     };
   }

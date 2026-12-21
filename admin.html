@@ -47,8 +47,8 @@
     </div>
 
     <div data-panel="votes" class="hidden">
-      <div class="toolbar" style="margin-top:0"><input id="voteSearch" type="search" placeholder="Lọc theo tên, email, bài…"></div>
-      <div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>Email</th><th>Bài bình chọn</th><th>Hạng mục</th><th></th></tr></thead><tbody id="votesBody"></tbody></table></div>
+      <div class="toolbar" style="margin-top:0"><input id="voteSearch" type="search" placeholder="Lọc theo tên, phòng ban, bài…"></div>
+      <div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Họ tên</th><th>Phòng ban</th><th>Bài bình chọn</th><th>Hạng mục</th><th></th></tr></thead><tbody id="votesBody"></tbody></table></div>
       <p class="meta" id="dupNote"></p>
     </div>
 
@@ -58,7 +58,7 @@
     </div>
 
     <div data-panel="cats" class="hidden">
-      <p class="meta">Mỗi hạng mục có thể có giờ mở/đóng riêng. Để trống thì dùng giờ chung trong Cài đặt. Mỗi email được chọn tối đa số bài theo Cài đặt <b>trong mỗi hạng mục</b>.</p>
+      <p class="meta">Mỗi hạng mục có thể có giờ mở/đóng riêng. Để trống thì dùng giờ chung trong Cài đặt. Mỗi người được chọn tối đa số bài theo Cài đặt <b>trong mỗi hạng mục</b>.</p>
       <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn" id="addCat">+ Thêm hạng mục</button></div>
       <div class="table-wrap"><table><thead><tr><th>TT</th><th>Hạng mục</th><th>Mở</th><th>Đóng</th><th>Trạng thái</th><th>Số bài</th><th></th></tr></thead><tbody id="catsBody"></tbody></table></div>
     </div>
@@ -69,21 +69,20 @@
         <label>Lời giới thiệu</label><textarea name="intro"></textarea>
         <div class="row">
           <div><label>Công tắc bình chọn (tổng)</label><select name="votingOpen"><option value="true">Mở (theo giờ của từng hạng mục)</option><option value="false">Đóng tất cả</option></select></div>
-          <div><label>Số bài tối đa mỗi email được chọn / hạng mục</label><input type="number" min="1" name="maxVotesPerEmail"></div>
+          <div><label>Số bài tối đa mỗi người được chọn / hạng mục</label><input type="number" min="1" name="maxVotesPerEmail"></div>
         </div>
         <div class="row">
           <div><label>Giờ mở chung (để trống = mở ngay)</label><input type="datetime-local" name="startAt"></div>
           <div><label>Giờ đóng chung (để trống = không giới hạn)</label><input type="datetime-local" name="endAt"></div>
         </div>
         <div class="row">
-          <div><label>Chỉ nhận email đuôi</label><input type="text" name="allowedEmailDomain" placeholder="fpts.com.vn"></div>
           <div><label>Công bố kết quả cho mọi người</label><select name="publishResults">
             <option value="never">Không, chỉ admin xem</option>
             <option value="afterClose">Tự động khi hạng mục đóng cổng</option>
             <option value="always">Luôn hiện (kể cả khi đang bình chọn)</option>
           </select></div>
         </div>
-        <p class="meta">Khi công bố, mọi người chỉ thấy số phiếu và thứ hạng, không thấy họ tên hay email người bình chọn.</p>
+        <p class="meta">Khi công bố, mọi người chỉ thấy số phiếu và thứ hạng, không thấy họ tên hay phòng ban người bình chọn.</p>
         <div class="msg" id="settingsMsg"></div>
         <button class="btn" style="margin-top:16px">Lưu cài đặt</button>
       </form>
@@ -212,7 +211,7 @@ function ranking(catId) {
 }
 function renderResults() {
   const votes = D.votes.filter(v => inSel(catOfVote(v)));
-  const voters = new Set(votes.map(v => v.email.toLowerCase())).size;
+  const voters = new Set(votes.map(voterKey)).size;
   const today = new Date().toDateString();
   $('stats').innerHTML = [
     ['Tổng lượt bình chọn', votes.length], ['Số người bình chọn', voters],
@@ -229,22 +228,26 @@ function renderResults() {
   }).join('');
 }
 
+// Người bình chọn = họ tên + phòng ban (phiếu cũ chưa có phòng ban thì dùng email)
+const normText = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+const voterKey = v => normText(v.department) ? normText(v.name) + '|' + normText(v.department) : 'email:' + String(v.email || '').toLowerCase();
+const voterDept = v => v.department || (v.email ? v.email + ' (phiếu cũ)' : '');
 function filteredVotes() {
   const q = $('voteSearch').value.trim().toLowerCase();
   return D.votes.filter(v => inSel(catOfVote(v)) &&
-    (!q || [v.name, v.email, v.entryTitle, (entryById(v.entryId) || {}).title].join(' ').toLowerCase().includes(q)))
+    (!q || [v.name, v.department, v.email, v.entryTitle, (entryById(v.entryId) || {}).title].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => new Date(b.time) - new Date(a.time));
 }
 function renderVotes() {
   const list = filteredVotes();
-  $('votesBody').innerHTML = list.map(v => `<tr><td style="white-space:nowrap">${esc(fmt(v.time))}</td><td>${esc(v.name)}</td><td>${esc(v.email)}</td>
+  $('votesBody').innerHTML = list.map(v => `<tr><td style="white-space:nowrap">${esc(fmt(v.time))}</td><td>${esc(v.name)}</td><td>${esc(voterDept(v))}</td>
     <td>${esc((entryById(v.entryId) || {}).title || v.entryTitle)}</td><td>${esc(catName(catOfVote(v)))}</td>
     <td><button class="btn danger small" data-delvote="${esc(v.id)}">Xóa</button></td></tr>`).join('') || '<tr><td colspan="6" class="meta">Chưa có lượt bình chọn.</td></tr>';
-  // Dấu hiệu bất thường: một họ tên dùng nhiều email khác nhau
+  // Dấu hiệu bất thường: một họ tên khai nhiều phòng ban khác nhau
   const byName = {};
-  D.votes.forEach(v => { const k = v.name.trim().toLowerCase(); (byName[k] = byName[k] || new Set()).add(v.email.toLowerCase()); });
-  const sus = Object.entries(byName).filter(([, s]) => s.size > 1).map(([n, s]) => `${n} (${s.size} email)`);
-  $('dupNote').textContent = sus.length ? '⚠ Cùng họ tên nhưng dùng nhiều email: ' + sus.join(', ') : '';
+  D.votes.forEach(v => { const k = normText(v.name); (byName[k] = byName[k] || { n: v.name, s: new Set() }).s.add(voterKey(v)); });
+  const sus = Object.values(byName).filter(o => o.s.size > 1).map(o => `${o.n} (${o.s.size} phòng ban)`);
+  $('dupNote').textContent = sus.length ? '⚠ Cùng họ tên nhưng khai nhiều phòng ban: ' + sus.join(', ') : '';
 }
 $('voteSearch').oninput = renderVotes;
 
@@ -278,8 +281,8 @@ function renderSettings() {
 $('settingsForm').onsubmit = async ev => {
   ev.preventDefault();
   const f = ev.target, s = {};
-  ['contestName', 'intro', 'votingOpen', 'maxVotesPerEmail', 'allowedEmailDomain', 'publishResults'].forEach(k => s[k] = f.elements[k].value.trim());
-  s.allowedEmailDomain = s.allowedEmailDomain.replace(/^@/, '');
+  ['contestName', 'intro', 'votingOpen', 'maxVotesPerEmail', 'publishResults'].forEach(k => s[k] = f.elements[k].value.trim());
+  s.allowedEmailDomain = '';
   ['startAt', 'endAt'].forEach(k => s[k] = fromLocalInput(f.elements[k].value));
   $('settingsMsg').className = 'msg'; $('settingsMsg').textContent = 'Đang lưu…';
   try { await call({ action: 'saveSettings', settings: s }); $('settingsMsg').className = 'msg ok'; $('settingsMsg').textContent = 'Đã lưu.'; await reload(); }
@@ -386,7 +389,7 @@ document.addEventListener('click', async ev => {
     }
     if (t.dataset.delvote) {
       const v = D.votes.find(x => x.id === t.dataset.delvote);
-      if (!confirm(`Xóa lượt bình chọn của ${v.name} (${v.email})?`)) return;
+      if (!confirm(`Xóa lượt bình chọn của ${v.name} (${voterDept(v)})?`)) return;
       await call({ action: 'deleteVote', id: v.id });
     }
     await reload();
@@ -400,11 +403,11 @@ $('exportXlsx').onclick = () => {
   const rank = [['Hạng mục', 'Hạng', 'Bài dự thi', 'Tác giả', 'Phòng ban', 'Số phiếu', 'Tỷ lệ %']];
   cats.forEach(c => { const rk = ranking(c.id), tot = rk.reduce((a, e) => a + e.n, 0);
     rk.forEach(e => rank.push([c.name, e.rank, e.title, e.author, e.department, e.n, tot ? Math.round(e.n / tot * 1000) / 10 : 0])); });
-  const votes = [['Thời gian', 'Họ tên', 'Email', 'Bài bình chọn', 'Hạng mục']];
+  const votes = [['Thời gian', 'Họ tên', 'Phòng ban', 'Bài bình chọn', 'Hạng mục']];
   D.votes.filter(v => inSel(catOfVote(v))).sort((a, b) => new Date(a.time) - new Date(b.time))
-    .forEach(v => votes.push([new Date(v.time).toLocaleString('vi-VN'), v.name, v.email, (entryById(v.entryId) || {}).title || v.entryTitle, catName(catOfVote(v))]));
-  const voters = {}; D.votes.filter(v => inSel(catOfVote(v))).forEach(v => { const k = v.email.toLowerCase(); (voters[k] = voters[k] || { name: v.name, n: 0 }).n++; });
-  const vs = [['Email', 'Họ tên', 'Số lượt đã bầu'], ...Object.entries(voters).sort((a, b) => b[1].n - a[1].n).map(([e, o]) => [e, o.name, o.n])];
+    .forEach(v => votes.push([new Date(v.time).toLocaleString('vi-VN'), v.name, voterDept(v), (entryById(v.entryId) || {}).title || v.entryTitle, catName(catOfVote(v))]));
+  const voters = {}; D.votes.filter(v => inSel(catOfVote(v))).forEach(v => { const k = voterKey(v); (voters[k] = voters[k] || { name: v.name, dept: voterDept(v), n: 0 }).n++; });
+  const vs = [['Họ tên', 'Phòng ban', 'Số lượt đã bầu'], ...Object.values(voters).sort((a, b) => b.n - a.n).map(o => [o.name, o.dept, o.n])];
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   downloadXlsx(`ket-qua-binh-chon-${stamp}.xlsx`, [{ name: 'Xếp hạng', rows: rank }, { name: 'Lượt bình chọn', rows: votes }, { name: 'Người bình chọn', rows: vs }]);
 };

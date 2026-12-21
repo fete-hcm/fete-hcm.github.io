@@ -9,21 +9,25 @@ var FETE_DEFAULT_SETTINGS = {
   votingOpen: 'true',            // công tắc tổng
   startAt: '',                   // giờ mở chung (hạng mục có thể đặt riêng)
   endAt: '',                     // giờ đóng chung
-  maxVotesPerEmail: '1',         // số bài tối đa mỗi email được chọn TRONG MỖI HẠNG MỤC
-  allowedEmailDomain: 'fpts.com.vn',
+  maxVotesPerEmail: '1',         // số bài tối đa MỖI NGƯỜI (họ tên + phòng ban) được chọn TRONG MỖI HẠNG MỤC
+  allowedEmailDomain: '',        // không còn dùng (bình chọn chỉ cần họ tên + phòng ban)
   publishResults: 'never'        // never | afterClose | always
 };
 var FETE_DESC_MAX = 350; // giới hạn mô tả tính theo SỐ TỪ
 function feteCountWords(t) { t = String(t === null || t === undefined ? '' : t).trim(); return t ? t.split(/\s+/).length : 0; }
 var FETE_TABLES = {
   entries: ['id', 'title', 'author', 'department', 'categoryId', 'description', 'imageUrl', 'videoUrl', 'order', 'visible', 'createdAt'],
-  votes: ['id', 'time', 'entryId', 'entryTitle', 'categoryId', 'name', 'email', 'userAgent'],
+  votes: ['id', 'time', 'entryId', 'entryTitle', 'categoryId', 'name', 'email', 'userAgent', 'department'],
   categories: ['id', 'name', 'description', 'startAt', 'endAt', 'order']
 };
 
 function FeteCore(store) {
   function str(v) { return v === null || v === undefined ? '' : String(v); }
   function normEmail(e) { return str(e).trim().toLowerCase(); }
+  // Chuẩn hóa để so trùng: bỏ dấu, chữ thường, gộp khoảng trắng ("Nguyễn  Văn A" = "nguyen van a")
+  function normText(t) { return str(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  // Mỗi người bình chọn được nhận diện bằng họ tên + phòng ban (phiếu cũ chưa có phòng ban thì dùng email)
+  function voterKey(v) { var d = normText(v.department); return d ? normText(v.name) + '|' + d : 'email:' + normEmail(v.email); }
   function iso(v) { if (!v) return ''; var d = v instanceof Date ? v : new Date(v); return isNaN(d) ? '' : d.toISOString(); }
 
   function settings() {
@@ -110,12 +114,11 @@ function FeteCore(store) {
   function vote(body) {
     var s = settings(), now = new Date();
     var name = str(body.name).trim().replace(/\s+/g, ' ');
-    var email = normEmail(body.email);
+    var department = str(body.department).trim().replace(/\s+/g, ' ');
     var entryId = str(body.entryId);
     if (name.length < 2 || name.length > 80) return { ok: false, error: 'Vui lòng nhập họ tên.' };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return { ok: false, error: 'Email không hợp lệ.' };
-    var dom = str(s.allowedEmailDomain).trim().toLowerCase().replace(/^@/, '');
-    if (dom && email.split('@')[1] !== dom) return { ok: false, error: 'Chỉ chấp nhận email @' + dom };
+    if (department.length < 2 || department.length > 80) return { ok: false, error: 'Vui lòng nhập phòng ban.' };
+    var key = voterKey({ name: name, department: department });
 
     var entries = store.read('entries').map(entryOut);
     var cats = allCategories(entries);
@@ -128,18 +131,18 @@ function FeteCore(store) {
     return store.withLock(function () {
       var catEntryIds = {};
       entries.forEach(function (e) { if (e.categoryId === entry.categoryId) catEntryIds[e.id] = true; });
-      var mine = store.read('votes').filter(function (v) { return normEmail(v.email) === email; });
+      var mine = store.read('votes').filter(function (v) { return voterKey(v) === key; });
       if (mine.some(function (v) { return str(v.entryId) === entryId; })) {
-        return { ok: false, error: 'Email này đã bình chọn cho bài này rồi.' };
+        return { ok: false, error: 'Bạn đã bình chọn cho bài này rồi.' };
       }
       var inCat = mine.filter(function (v) { return catEntryIds[str(v.entryId)]; });
       var max = Math.max(1, parseInt(s.maxVotesPerEmail, 10) || 1);
       if (inCat.length >= max) {
-        return { ok: false, error: 'Email này đã dùng hết ' + max + ' lượt bình chọn' + (cat && cat.id ? ' trong hạng mục "' + cat.name + '"' : '') + '.' };
+        return { ok: false, error: 'Bạn đã dùng hết ' + max + ' lượt bình chọn' + (cat && cat.id ? ' trong hạng mục "' + cat.name + '"' : '') + '.' };
       }
       store.append('votes', {
         id: store.uuid(), time: new Date(), entryId: entryId, entryTitle: entry.title, categoryId: entry.categoryId,
-        name: name, email: email, userAgent: str(body.userAgent).slice(0, 200)
+        name: name, email: '', department: department, userAgent: str(body.userAgent).slice(0, 200)
       });
       return { ok: true, remaining: max - inCat.length - 1 };
     });
@@ -152,7 +155,7 @@ function FeteCore(store) {
     var cats = allCategories(entries);
     cats.forEach(function (c) { c.state = catState(c, s, now); });
     var votes = store.read('votes').map(function (v) {
-      return { id: str(v.id), time: iso(v.time), entryId: str(v.entryId), entryTitle: str(v.entryTitle), categoryId: str(v.categoryId), name: str(v.name), email: str(v.email) };
+      return { id: str(v.id), time: iso(v.time), entryId: str(v.entryId), entryTitle: str(v.entryTitle), categoryId: str(v.categoryId), name: str(v.name), email: str(v.email), department: str(v.department) };
     });
     return { ok: true, settings: s, categories: cats, entries: entries, votes: votes, counts: countVotes(votes) };
   }
